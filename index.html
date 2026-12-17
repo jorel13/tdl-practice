@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Turn the Darkness to Light · Choir Practice</title>
+<title>Choir Practice</title>
 <meta name="description" content="Practice your part: Soprano, Alto, Tenor or Bass, with piano.">
 <style>
   :root {
@@ -60,7 +60,8 @@
   .hint { color: var(--muted); font-size: .88rem; margin: 8px 0 0; }
   .score-card { padding: 8px 0; overflow: hidden; background: #fff; }
   #scoreWrap { position: relative; cursor: pointer; }
-  #hl { position: absolute; left: 0; right: 0; background: var(--hl); border-radius: 6px; pointer-events: none; display: none; transition: top .25s ease, height .25s ease; }
+  #hl { position: absolute; left: 0; right: 0; background: rgba(255, 213, 79, .16); border-radius: 6px; pointer-events: none; display: none; transition: top .25s ease, height .25s ease; }
+  #mhl { position: absolute; background: rgba(255, 193, 7, .38); border: 2px solid rgba(214, 150, 0, .75); border-radius: 6px; pointer-events: none; display: none; transition: left .15s ease, top .25s ease, width .15s ease, height .25s ease; }
   #score { position: relative; }
   #loading { color: #5f6670; padding: 24px; text-align: center; }
   .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(0,0,0,.08); z-index: 10; }
@@ -78,7 +79,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1 id="title">Turn the Darkness to Light</h1>
+    <h1 id="title"></h1>
     <p class="credit" id="credit"></p>
   </header>
 
@@ -110,15 +111,16 @@
   </details>
 
   <section class="card score-card">
-    <div id="scoreWrap" title="Tap a line to start there">
+    <div id="scoreWrap" title="Tap a bar to start there">
       <div id="hl"></div>
+      <div id="mhl"></div>
       <div id="score"><div id="loading">Loading the score…</div></div>
     </div>
   </section>
 
   <footer>
     <div id="rights"></div>
-    <div>Tap a line of music to start there. On iPhone, turn off silent mode to hear sound.</div>
+    <div>Tap any bar of music to start there. On iPhone, turn off silent mode to hear sound.</div>
     <div>Sounds: <a href="https://github.com/danigb/smplr">smplr</a> with the MusyngKite General MIDI soundfont and the Splendid Grand Piano samples. Score drawn by <a href="https://opensheetmusicdisplay.org/">OpenSheetMusicDisplay</a>.</div>
   </footer>
 </div>
@@ -145,13 +147,13 @@
     { k: "A", name: "Alto", pan: -0.12, kind: "voice" },
     { k: "T", name: "Tenor", pan: 0.12, kind: "voice" },
     { k: "B", name: "Bass", pan: 0.35, kind: "voice" },
-    { k: "P", name: "Piano", pan: 0, kind: "piano" },
+    { k: "P", name: S.accompaniment || "Piano", pan: 0, kind: "piano" },
   ];
   const $ = (id) => document.getElementById(id);
   document.title = S.title + " · Choir Practice";
   $("title").textContent = S.title;
   $("credit").textContent = S.credit;
-  $("rights").textContent = S.rights;
+  $("rights").textContent = S.rights || "";
 
   // ---------------------------------------------------------------- state
   // Volume sliders are 0-100; the gain is the square of the slider, which sounds more even.
@@ -168,7 +170,7 @@
   let playing = false, starting = false;
   let loop = null;        // {start, end, label}
   const nBars = S.bars.length;
-  const STORE = "tdl-practice-v1";
+  const STORE = S.store || "practice-v1";
   function save() {
     try { localStorage.setItem(STORE, JSON.stringify({ myPart, mix, master, speed, volOpen: $("volCard").open })); } catch (e) {}
     volSummary();
@@ -178,7 +180,7 @@
     $("volSum").textContent = PARTS.map((p) => {
       const m = mix[p.k];
       const v = m.mute ? "mute" : anySolo && !m.solo ? "off" : m.vol;
-      return `${p.name[0]} ${v}`;
+      return `${p.kind === "piano" && p.name !== "Piano" ? "Acc" : p.name[0]} ${v}`;
     }).join(" · ");
   }
   function restore() {
@@ -457,7 +459,7 @@
   });
 
   // ---------------------------------------------------------------- score (OpenSheetMusicDisplay)
-  let osmd = null, systems = [], curSys = -1;
+  let osmd = null, systems = [], boxes = {}, curSys = -1;   // boxes: bar -> {sys, left, right}
   async function loadScore() {
     if (!window.opensheetmusicdisplay) { $("loading").textContent = "The score could not be loaded (no internet?). Playback still works."; return; }
     osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay($("score"), {
@@ -466,7 +468,7 @@
     });
     await osmd.load(S.musicxml);
     $("loading")?.remove();
-    osmd.Sheet.Instruments.forEach((ins, i) => { if (i >= 2) ins.Visible = false; }); // hide piano
+    osmd.Sheet.Instruments.forEach((ins, i) => { if (i >= (S.scoreParts ?? 2)) ins.Visible = false; }); // hide piano
     renderScore();
   }
   function renderScore() {
@@ -478,14 +480,21 @@
     curSys = -1; draw(true);
   }
   function measureSystems() {
-    systems = [];
+    systems = []; boxes = {};
     const u = 10 * osmd.zoom;
     osmd.GraphicSheet.MusicPages.forEach((page) => page.MusicSystems.forEach((sys) => {
       const ps = sys.PositionAndShape;
       const top = (ps.AbsolutePosition.y + ps.BorderTop) * u;
       const bottom = (ps.AbsolutePosition.y + ps.BorderBottom) * u;
-      const nums = sys.GraphicalMeasures.map((col) => (col.find((g) => g) || {}).MeasureNumber).filter((x) => x != null);
+      const nums = sys.GraphicalMeasures.map((col) => { const g = col.find((g) => g); if (!g) return null; const i = g.parentSourceMeasure && g.parentSourceMeasure.measureListIndex; return i != null ? i + 1 : g.MeasureNumber; }).filter((x) => x != null);
       systems.push({ top, bottom, first: Math.min(...nums), last: Math.max(...nums) });
+      sys.GraphicalMeasures.forEach((col) => {
+        const g = col.find((g) => g); if (!g) return;
+        const i = g.parentSourceMeasure && g.parentSourceMeasure.measureListIndex;
+        const bar = i != null ? i + 1 : g.MeasureNumber;
+        const mp = g.PositionAndShape;
+        boxes[bar] = { sys: systems.length - 1, left: (mp.AbsolutePosition.x + mp.BorderLeft) * u, right: (mp.AbsolutePosition.x + mp.BorderRight) * u };
+      });
     }));
   }
   function systemForBar(bar) { return systems.findIndex((s) => bar >= s.first && bar <= s.last); }
@@ -494,7 +503,10 @@
     const y = e.clientY - $("score").getBoundingClientRect().top;
     let i = systems.findIndex((s) => y >= s.top - 8 && y <= s.bottom + 8);
     if (i < 0) i = systems.reduce((best, s, j) => (Math.abs((s.top + s.bottom) / 2 - y) < Math.abs((systems[best].top + systems[best].bottom) / 2 - y) ? j : best), 0);
-    seek(S.bars[systems[i].first - 1] ?? 0);
+    const x = e.clientX - $("score").getBoundingClientRect().left;
+    let bar = systems[i].first;
+    for (let b = systems[i].first; b <= systems[i].last; b++) if (boxes[b] && x >= boxes[b].left - 4) bar = b;
+    seek(S.bars[bar - 1] ?? 0);
   };
   let resizeT = null;
   window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(renderScore, 250); });
@@ -511,7 +523,7 @@
     if (playing && !loop && b >= S.total) { stop(); pos = 0; b = 0; }
     const bar = barAt(b);
     const sec = sectionAt(b);
-    $("now").textContent = `Bar ${bar} · ${sec.label}` + (loop ? ` · looping ${loop.label}` : "");
+    $("now").textContent = `Bar ${(S.barNumbers && S.barNumbers[bar - 1]) || bar} · ${sec.label}` + (loop ? ` · looping ${loop.label}` : "");
     if (document.activeElement !== seekEl) seekEl.value = bar;
     $("loop").setAttribute("aria-pressed", String(!!loop));
     $("loop").textContent = loop ? "Looping" : "Loop section";
@@ -521,6 +533,12 @@
     if (si >= 0) {
       const s = systems[si];
       hl.style.display = "block"; hl.style.top = s.top - 4 + "px"; hl.style.height = s.bottom - s.top + 8 + "px";
+      const mb = boxes[bar], mh = $("mhl");
+      if (mb) {
+        mh.style.display = "block";
+        mh.style.left = mb.left - 2 + "px"; mh.style.width = mb.right - mb.left + 4 + "px";
+        mh.style.top = s.top - 4 + "px"; mh.style.height = s.bottom - s.top + 8 + "px";
+      } else mh.style.display = "none";
       if (si !== curSys) {
         curSys = si;
         if (playing || force) {
