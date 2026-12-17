@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turn the Darkness to Light · Choir Practice</title>
+<meta name="description" content="Practice your part: Soprano, Alto, Tenor or Bass, with piano.">
+<style>
+  :root {
+    --bg: #f6f4ef; --card: #ffffff; --ink: #1f2328; --muted: #5f6670; --line: #e2ddd3;
+    --accent: #2f5d8a; --accent-ink: #ffffff; --accent-soft: #e3ecf5; --hl: rgba(255, 213, 79, .32);
+    --chip: #efebe3; --danger: #a33;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16181c; --card: #1f2227; --ink: #e8e6e1; --muted: #a3a8b0; --line: #33373e;
+      --accent: #7fb0e0; --accent-ink: #10151b; --accent-soft: #24313f; --chip: #2a2e35; --danger: #e48a8a;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding-bottom: 96px; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 16px; }
+  header { padding: 20px 0 8px; }
+  h1 { font-size: 1.6rem; margin: 0; font-weight: 700; letter-spacing: -.01em; }
+  .credit { color: var(--muted); margin: 2px 0 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 12px 0; }
+  .label { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { font: inherit; color: inherit; }
+  .chip { border: 1px solid var(--line); background: var(--chip); border-radius: 999px; padding: 8px 14px; cursor: pointer; min-height: 40px; }
+  .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .grid2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 720px) { .grid2 { grid-template-columns: 1fr 1fr; } }
+  input[type=range] { width: 100%; accent-color: var(--accent); height: 32px; margin: 0; }
+  .vol { display: grid; grid-template-columns: 1fr; gap: 4px 24px; }
+  @media (min-width: 720px) { .vol { grid-template-columns: 1fr 1fr; } }
+  .vrow { padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .vrow.master { grid-column: 1 / -1; }
+  .vtop { display: flex; align-items: center; gap: 8px; }
+  .vtop .name { font-weight: 600; flex: 1; }
+  .vtop .pct { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: right; font-size: .9rem; }
+  .vrow.me .name { color: var(--accent); }
+  .vrow.me .name::after { content: " · your part"; font-weight: 400; font-size: .85rem; }
+  .vrow input[type=range] { height: 36px; }
+  .status { font-size: .85rem; color: var(--muted); }
+  .status:empty { display: none; }
+  .fold > summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer; min-height: 32px; }
+  .fold > summary::-webkit-details-marker { display: none; }
+  .fold > summary .label { margin: 0; }
+  .fold .volSum { flex: 1; color: var(--muted); font-size: .85rem; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fold .chev { width: 10px; height: 10px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .2s; margin: 0 4px 4px; }
+  .fold[open] .chev { transform: rotate(225deg); margin-bottom: -4px; }
+  .fold[open] > summary { margin-bottom: 8px; }
+  .speed { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+  .mini { border: 1px solid var(--line); background: var(--chip); border-radius: 8px; padding: 0 10px; cursor: pointer; font-size: .85rem; min-width: 50px; min-height: 36px; }
+  .mini[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .mini.mute[aria-pressed="true"] { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .hint { color: var(--muted); font-size: .88rem; margin: 8px 0 0; }
+  .score-card { padding: 8px 0; overflow: hidden; background: #fff; }
+  #scoreWrap { position: relative; cursor: pointer; }
+  #hl { position: absolute; left: 0; right: 0; background: var(--hl); border-radius: 6px; pointer-events: none; display: none; transition: top .25s ease, height .25s ease; }
+  #score { position: relative; }
+  #loading { color: #5f6670; padding: 24px; text-align: center; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(0,0,0,.08); z-index: 10; }
+  .bar .wrap { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .play { width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 1.4rem; cursor: pointer; display: grid; place-items: center; }
+  .where { min-width: 0; }
+  .where .now { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .where input { margin: 4px 0 0; }
+  .loop { white-space: nowrap; }
+  footer { color: var(--muted); font-size: .85rem; padding: 8px 0 24px; }
+  footer a { color: inherit; }
+  footer div + div { margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title">Turn the Darkness to Light</h1>
+    <p class="credit" id="credit"></p>
+  </header>
+
+  <section class="card">
+    <p class="label">My part</p>
+    <div class="chips" id="partChips"></div>
+    <p class="hint">Your part plays loudest; the other parts and the piano play softly underneath. Fine-tune it under Volume.</p>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <p class="label">Jump to</p>
+      <div class="chips" id="sectionChips"></div>
+    </section>
+    <section class="card">
+      <p class="label">Speed</p>
+      <div class="speed">
+        <span>Slow</span>
+        <input type="range" id="speed" min="50" max="120" step="5" value="100" aria-label="Speed">
+        <span id="speedVal">100%</span>
+      </div>
+    </section>
+  </div>
+
+  <details class="card fold" id="volCard">
+    <summary><span class="label">Volume</span><span class="volSum" id="volSum"></span><span class="chev" aria-hidden="true"></span></summary>
+    <div class="vol" id="mixer"></div>
+    <p class="hint">Picking a part above resets these levels. Solo plays only the parts you solo; Mute silences a part. Your settings are remembered on this device.</p>
+  </details>
+
+  <section class="card score-card">
+    <div id="scoreWrap" title="Tap a line to start there">
+      <div id="hl"></div>
+      <div id="score"><div id="loading">Loading the score…</div></div>
+    </div>
+  </section>
+
+  <footer>
+    <div id="rights"></div>
+    <div>Tap a line of music to start there. On iPhone, turn off silent mode to hear sound.</div>
+    <div>Sounds: <a href="https://github.com/danigb/smplr">smplr</a> with the MusyngKite General MIDI soundfont and the Splendid Grand Piano samples. Score drawn by <a href="https://opensheetmusicdisplay.org/">OpenSheetMusicDisplay</a>.</div>
+  </footer>
+</div>
+
+<div class="bar" role="region" aria-label="Player">
+  <div class="wrap">
+    <button class="play" id="play" aria-label="Play">▶</button>
+    <div class="where">
+      <div class="now" id="now">Bar 1</div>
+      <div class="status" id="status"></div>
+      <input type="range" id="seek" min="1" max="1" step="1" value="1" aria-label="Bar">
+    </div>
+    <button class="chip loop" id="loop" aria-pressed="false">Loop section</button>
+  </div>
+</div>
+
+<script src="song-data.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.6/build/opensheetmusicdisplay.min.js"></script>
+<script>
+(() => {
+  const S = window.SONG;
+  const PARTS = [
+    { k: "S", name: "Soprano", pan: -0.35, kind: "voice" },
+    { k: "A", name: "Alto", pan: -0.12, kind: "voice" },
+    { k: "T", name: "Tenor", pan: 0.12, kind: "voice" },
+    { k: "B", name: "Bass", pan: 0.35, kind: "voice" },
+    { k: "P", name: "Piano", pan: 0, kind: "piano" },
+  ];
+  const $ = (id) => document.getElementById(id);
+  document.title = S.title + " · Choir Practice";
+  $("title").textContent = S.title;
+  $("credit").textContent = S.credit;
+  $("rights").textContent = S.rights;
+
+  // ---------------------------------------------------------------- state
+  // Volume sliders are 0-100; the gain is the square of the slider, which sounds more even.
+  const PRESETS = {
+    all: { S: 80, A: 80, T: 80, B: 80, P: 65 },
+    mine: 100, others: 40, piano: 60,
+  };
+  const mix = {};
+  PARTS.forEach((p) => (mix[p.k] = { vol: 80, mute: false, solo: false }));
+  let master = 85;
+  let myPart = "all";
+  let speed = 1;
+  let pos = 0;            // playhead in beats (quarter notes)
+  let playing = false, starting = false;
+  let loop = null;        // {start, end, label}
+  const nBars = S.bars.length;
+  const STORE = "tdl-practice-v1";
+  function save() {
+    try { localStorage.setItem(STORE, JSON.stringify({ myPart, mix, master, speed, volOpen: $("volCard").open })); } catch (e) {}
+    volSummary();
+  }
+  function volSummary() {  // one-line summary shown on the collapsed Volume bar
+    const anySolo = PARTS.some((p) => mix[p.k].solo);
+    $("volSum").textContent = PARTS.map((p) => {
+      const m = mix[p.k];
+      const v = m.mute ? "mute" : anySolo && !m.solo ? "off" : m.vol;
+      return `${p.name[0]} ${v}`;
+    }).join(" · ");
+  }
+  function restore() {
+    try {
+      const v = JSON.parse(localStorage.getItem(STORE) || "null");
+      if (!v) return false;
+      myPart = v.myPart || "all"; master = v.master ?? master; speed = v.speed || 1;
+      $("volCard").open = !!v.volOpen;
+      PARTS.forEach((p) => { if (v.mix && v.mix[p.k]) Object.assign(mix[p.k], v.mix[p.k]); });
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // ---------------------------------------------------------------- audio
+  // Sampled sounds: smplr (MIT, github.com/danigb/smplr). Voices use the General MIDI
+  // "Choir Aahs" soundfont (MusyngKite); piano uses the Splendid Grand Piano samples.
+  // If they can't be loaded, a simple built-in synth is used instead.
+  const SMPLR_URL = "https://cdn.jsdelivr.net/npm/smplr@1.3.0/dist/index.mjs";
+  let ctx = null, gains = {}, masterGain = null, active = [], sched = null, t0 = 0, beat0 = 0, idx = {};
+  let sampled = null, soundsReady = null;   // sampled: null = loading, object = ready, false = synth
+  const setStatus = (t) => ($("status").textContent = t);
+  function ensureAudio() {
+    if (ctx) return;
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.ratio.value = 3;
+    masterGain = ctx.createGain();
+    comp.connect(masterGain).connect(ctx.destination);
+    PARTS.forEach((p) => {
+      const g = ctx.createGain();
+      const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      if (pan) { pan.pan.value = p.pan; g.connect(pan).connect(comp); } else g.connect(comp);
+      gains[p.k] = g;
+    });
+    applyMix();
+  }
+  function loadSounds() {
+    if (soundsReady) return soundsReady;
+    soundsReady = (async () => {
+      try {
+        const m = await import(SMPLR_URL);
+        const loader = m.SampleLoader ? m.SampleLoader(ctx) : undefined;
+        const prog = {};
+        const onLoadProgress = (k) => ({ loaded, total }) => {
+          prog[k] = [loaded, total];
+          const L = Object.values(prog).reduce((a, x) => a + x[0], 0), T = Object.values(prog).reduce((a, x) => a + x[1], 0);
+          if (sampled === null && T) setStatus(`Loading sounds… ${Math.round((100 * L) / T)}%`);
+        };
+        const inst = {};
+        PARTS.forEach((p) => {
+          if (p.kind === "voice")
+            inst[p.k] = m.Soundfont(ctx, { instrument: "choir_aahs", destination: gains[p.k], loader, onLoadProgress: onLoadProgress(p.k) });
+        });
+        const pianoNotes = [...new Set(S.tracks.P.map((n) => n.m))];
+        inst.P = m.SplendidGrandPiano(ctx, {
+          destination: gains.P, loader, decayTime: 0.4,
+          notesToLoad: { notes: pianoNotes, velocityRange: [50, 80] },
+          onLoadProgress: onLoadProgress("P"),
+        });
+        const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 45000));
+        await Promise.race([Promise.all(Object.values(inst).map((i) => i.ready)), timeout]);
+        sampled = inst;
+        setStatus("");
+      } catch (e) {
+        console.warn("Sampled sounds unavailable, using the built-in synth:", e);
+        sampled = false;
+        setStatus("Simple sounds (the recorded voices couldn't load)");
+      }
+    })();
+    return soundsReady;
+  }
+  function effGain(k) {
+    const anySolo = PARTS.some((p) => mix[p.k].solo);
+    if (mix[k].mute) return 0;
+    if (anySolo && !mix[k].solo) return 0;
+    return Math.pow(mix[k].vol / 100, 2);
+  }
+  function applyMix() {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    PARTS.forEach((p) => {
+      const scale = sampled ? (p.kind === "piano" ? 0.9 : 0.8) : (p.kind === "piano" ? 0.5 : 0.32);
+      gains[p.k].gain.setTargetAtTime(effGain(p.k) * scale, now, 0.03);
+    });
+    masterGain.gain.setTargetAtTime(Math.pow(master / 100, 2), now, 0.03);
+  }
+  const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+  function voiceNote(k, n, when, dur) {
+    if (sampled) { sampled[k].start({ note: n.m, time: when, duration: dur, velocity: 100 }); return; }
+    const f = hz(n.m);
+    const env = ctx.createGain();
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = Math.min(2600, f * 6); lp.Q.value = 0.7;
+    const o1 = ctx.createOscillator(); o1.type = "triangle"; o1.frequency.value = f;
+    const o2 = ctx.createOscillator(); o2.type = "sawtooth"; o2.frequency.value = f; o2.detune.value = 4;
+    const g2 = ctx.createGain(); g2.gain.value = 0.18;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 5.2;
+    const lfoG = ctx.createGain(); lfoG.gain.value = 0;
+    lfo.connect(lfoG); lfoG.connect(o1.frequency); lfoG.connect(o2.frequency);
+    lfoG.gain.setValueAtTime(0, when); lfoG.gain.linearRampToValueAtTime(f * 0.006, when + Math.min(0.6, dur));
+    o1.connect(lp); o2.connect(g2).connect(lp); lp.connect(env).connect(gains[k]);
+    const a = 0.05, r = 0.12, end = when + Math.max(dur, 0.08);
+    env.gain.setValueAtTime(0, when);
+    env.gain.linearRampToValueAtTime(1, when + a);
+    env.gain.setValueAtTime(1, Math.max(when + a, end - r));
+    env.gain.linearRampToValueAtTime(0, end);
+    [o1, o2, lfo].forEach((o) => { o.start(when); o.stop(end + 0.05); });
+    active.push({ env, oscs: [o1, o2, lfo], end });
+  }
+  function pianoNote(n, when, dur) {
+    if (sampled) { sampled.P.start({ note: n.m, time: when, duration: dur, velocity: 70 }); return; }
+    const f = hz(n.m);
+    const env = ctx.createGain();
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = Math.min(4000, f * 8);
+    const o1 = ctx.createOscillator(); o1.type = "triangle"; o1.frequency.value = f;
+    const o2 = ctx.createOscillator(); o2.type = "sine"; o2.frequency.value = f * 2;
+    const g2 = ctx.createGain(); g2.gain.value = 0.25;
+    o1.connect(lp); o2.connect(g2).connect(lp); lp.connect(env).connect(gains.P);
+    const end = when + Math.min(Math.max(dur, 0.1), 4);
+    env.gain.setValueAtTime(0, when);
+    env.gain.linearRampToValueAtTime(0.9, when + 0.006);
+    env.gain.setTargetAtTime(0.0001, when + 0.006, 0.9);
+    env.gain.setTargetAtTime(0, end, 0.06);
+    [o1, o2].forEach((o) => { o.start(when); o.stop(end + 0.3); });
+    active.push({ env, oscs: [o1, o2], end: end + 0.3 });
+  }
+
+  const spb = () => 60 / (S.tempo * speed);
+  const beatNow = () => (playing ? beat0 + Math.max(0, ctx.currentTime - t0) / spb() : pos);
+
+  function firstIndex(arr, beat) { // first note still sounding at or after beat
+    let i = 0;
+    while (i < arr.length && arr[i].t + arr[i].d <= beat + 1e-6) i++;
+    return i;
+  }
+  async function start() {
+    if (playing || starting) return;
+    ensureAudio();
+    ctx.resume();
+    loadSounds();
+    if (sampled === null) {
+      starting = true;
+      $("play").textContent = "…"; $("play").setAttribute("aria-label", "Loading");
+      if (!$("status").textContent) setStatus("Loading sounds…");
+      await soundsReady;
+      starting = false;
+      applyMix();
+    }
+    if (pos >= S.total - 0.01) pos = 0;
+    t0 = ctx.currentTime + 0.1; beat0 = pos;
+    PARTS.forEach((p) => (idx[p.k] = firstIndex(S.tracks[p.k], pos)));
+    playing = true;
+    sched = setInterval(tick, 25); tick();
+    $("play").textContent = "❚❚"; $("play").setAttribute("aria-label", "Pause");
+  }
+  function stop() {
+    if (!playing) return;
+    pos = beatNow();
+    playing = false;
+    clearInterval(sched);
+    const now = ctx.currentTime;
+    if (sampled) Object.values(sampled).forEach((i) => { try { i.stop(); } catch (e) {} });
+    active.forEach((a) => {
+      try { a.env.gain.cancelScheduledValues(now); a.env.gain.setTargetAtTime(0, now, 0.02); a.oscs.forEach((o) => o.stop(now + 0.1)); } catch (e) {}
+    });
+    active = [];
+    $("play").textContent = "▶"; $("play").setAttribute("aria-label", "Play");
+  }
+  function tick() {
+    const horizon = ctx.currentTime + 0.3;
+    const hb = beat0 + (horizon - t0) / spb();
+    const limit = loop ? loop.end : S.total;
+    PARTS.forEach((p) => {
+      const arr = S.tracks[p.k];
+      while (idx[p.k] < arr.length && arr[idx[p.k]].t < Math.min(hb, limit)) {
+        const n = arr[idx[p.k]++];
+        const s = Math.max(n.t, beat0);
+        const e = Math.min(n.t + n.d, limit);
+        if (e - s <= 0.01) continue;
+        const when = t0 + (s - beat0) * spb(), dur = (e - s) * spb();
+        if (p.kind === "piano") pianoNote(n, when, dur); else voiceNote(p.k, n, when, dur);
+      }
+    });
+    active = active.filter((a) => a.end > ctx.currentTime - 0.5);
+  }
+  function seek(beat) {
+    const was = playing;
+    stop();
+    pos = Math.max(0, Math.min(beat, S.total));
+    if (was) start();
+    draw(true);
+  }
+  function restartAtCurrent() { if (playing) { const b = beatNow(); stop(); pos = b; start(); } }
+
+  // ---------------------------------------------------------------- UI: parts, sections, volume
+  function setMyPart(k) {
+    myPart = k;
+    PARTS.forEach((p) => {
+      mix[p.k].solo = false; mix[p.k].mute = false;
+      if (k === "all") mix[p.k].vol = PRESETS.all[p.k];
+      else mix[p.k].vol = p.k === k ? PRESETS.mine : p.kind === "piano" ? PRESETS.piano : PRESETS.others;
+    });
+    renderPartChips(); renderMixer(); applyMix(); save();
+  }
+  function renderPartChips() {
+    const el = $("partChips"); el.innerHTML = "";
+    [...PARTS.filter((p) => p.kind === "voice"), { k: "all", name: "Just listen" }].forEach((p) => {
+      const b = document.createElement("button");
+      b.className = "chip"; b.textContent = p.name;
+      b.setAttribute("aria-pressed", String(myPart === p.k));
+      b.onclick = () => setMyPart(p.k);
+      el.appendChild(b);
+    });
+  }
+  function slider(label, value, onChange) {
+    const r = document.createElement("input"); r.type = "range"; r.min = 0; r.max = 100; r.step = 1; r.value = value;
+    r.setAttribute("aria-label", label + " volume");
+    const pct = document.createElement("span"); pct.className = "pct"; pct.textContent = value + "%";
+    r.oninput = () => { pct.textContent = r.value + "%"; onChange(+r.value); volSummary(); };
+    r.onchange = save;
+    return [r, pct];
+  }
+  function toggle(cls, text, label, get, set) {
+    const b = document.createElement("button"); b.className = "mini " + cls; b.textContent = text;
+    b.setAttribute("aria-label", label);
+    b.setAttribute("aria-pressed", String(get()));
+    b.onclick = () => { set(!get()); b.setAttribute("aria-pressed", String(get())); applyMix(); save(); };
+    return b;
+  }
+  function renderMixer() {
+    const el = $("mixer"); el.innerHTML = "";
+    const row = (cls, label, value, onChange, buttons) => {
+      const r = document.createElement("div"); r.className = "vrow " + cls;
+      const top = document.createElement("div"); top.className = "vtop";
+      const name = document.createElement("span"); name.className = "name"; name.textContent = label;
+      const [input, pct] = slider(label, value, onChange);
+      top.append(name, pct, ...buttons);
+      r.append(top, input);
+      el.append(r);
+    };
+    row("master", "Overall", master, (v) => { master = v; applyMix(); }, []);
+    PARTS.forEach((p) => {
+      row(p.k === myPart ? "me" : "", p.name, mix[p.k].vol, (v) => { mix[p.k].vol = v; applyMix(); }, [
+        toggle("", "Solo", "Solo " + p.name, () => mix[p.k].solo, (v) => (mix[p.k].solo = v)),
+        toggle("mute", "Mute", "Mute " + p.name, () => mix[p.k].mute, (v) => (mix[p.k].mute = v)),
+      ]);
+    });
+  }
+  function sectionAt(beat) {
+    let cur = S.sections[0];
+    S.sections.forEach((s) => { if (beat >= s.start - 1e-6) cur = s; });
+    return cur;
+  }
+  function renderSections() {
+    const el = $("sectionChips"); el.innerHTML = "";
+    S.sections.forEach((s) => {
+      const b = document.createElement("button");
+      b.className = "chip"; b.textContent = s.label; b.dataset.start = s.start;
+      b.onclick = () => { if (loop) loop = { start: s.start, end: s.end, label: s.label }; seek(s.start); };
+      el.appendChild(b);
+    });
+  }
+
+  $("play").onclick = () => (playing ? stop() : start());
+  $("speed").oninput = (e) => { speed = e.target.value / 100; $("speedVal").textContent = e.target.value + "%"; restartAtCurrent(); save(); };
+  const seekEl = $("seek"); seekEl.max = nBars;
+  seekEl.oninput = () => seek(S.bars[seekEl.value - 1]);
+  $("loop").onclick = () => {
+    if (loop) loop = null;
+    else { const s = sectionAt(beatNow()); loop = { start: s.start, end: s.end, label: s.label }; }
+    draw(true);
+    restartAtCurrent();
+  };
+  document.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && !/INPUT|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); playing ? stop() : start(); }
+  });
+
+  // ---------------------------------------------------------------- score (OpenSheetMusicDisplay)
+  let osmd = null, systems = [], curSys = -1;
+  async function loadScore() {
+    if (!window.opensheetmusicdisplay) { $("loading").textContent = "The score could not be loaded (no internet?). Playback still works."; return; }
+    osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay($("score"), {
+      backend: "svg", autoResize: false, drawTitle: false, drawSubtitle: false, drawComposer: false,
+      drawLyricist: false, drawCredits: false, drawPartNames: true, drawMeasureNumbers: true,
+    });
+    await osmd.load(S.musicxml);
+    $("loading")?.remove();
+    osmd.Sheet.Instruments.forEach((ins, i) => { if (i >= 2) ins.Visible = false; }); // hide piano
+    renderScore();
+  }
+  function renderScore() {
+    if (!osmd) return;
+    const w = $("score").clientWidth || window.innerWidth;
+    osmd.zoom = w < 480 ? 0.55 : w < 760 ? 0.7 : 0.85;
+    osmd.render();
+    measureSystems();
+    curSys = -1; draw(true);
+  }
+  function measureSystems() {
+    systems = [];
+    const u = 10 * osmd.zoom;
+    osmd.GraphicSheet.MusicPages.forEach((page) => page.MusicSystems.forEach((sys) => {
+      const ps = sys.PositionAndShape;
+      const top = (ps.AbsolutePosition.y + ps.BorderTop) * u;
+      const bottom = (ps.AbsolutePosition.y + ps.BorderBottom) * u;
+      const nums = sys.GraphicalMeasures.map((col) => (col.find((g) => g) || {}).MeasureNumber).filter((x) => x != null);
+      systems.push({ top, bottom, first: Math.min(...nums), last: Math.max(...nums) });
+    }));
+  }
+  function systemForBar(bar) { return systems.findIndex((s) => bar >= s.first && bar <= s.last); }
+  $("scoreWrap").onclick = (e) => {
+    if (!systems.length) return;
+    const y = e.clientY - $("score").getBoundingClientRect().top;
+    let i = systems.findIndex((s) => y >= s.top - 8 && y <= s.bottom + 8);
+    if (i < 0) i = systems.reduce((best, s, j) => (Math.abs((s.top + s.bottom) / 2 - y) < Math.abs((systems[best].top + systems[best].bottom) / 2 - y) ? j : best), 0);
+    seek(S.bars[systems[i].first - 1] ?? 0);
+  };
+  let resizeT = null;
+  window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(renderScore, 250); });
+
+  // ---------------------------------------------------------------- animation
+  function barAt(beat) {
+    let lo = 0, hi = nBars - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (S.bars[mid] <= beat + 1e-6) lo = mid; else hi = mid - 1; }
+    return lo + 1;
+  }
+  function draw(force) {
+    let b = beatNow();
+    if (playing && loop && b >= loop.end - 0.02) { stop(); pos = loop.start; start(); b = pos; }
+    if (playing && !loop && b >= S.total) { stop(); pos = 0; b = 0; }
+    const bar = barAt(b);
+    const sec = sectionAt(b);
+    $("now").textContent = `Bar ${bar} · ${sec.label}` + (loop ? ` · looping ${loop.label}` : "");
+    if (document.activeElement !== seekEl) seekEl.value = bar;
+    $("loop").setAttribute("aria-pressed", String(!!loop));
+    $("loop").textContent = loop ? "Looping" : "Loop section";
+    document.querySelectorAll("#sectionChips .chip").forEach((c) => c.setAttribute("aria-pressed", String(c.textContent === sec.label)));
+    const si = systemForBar(bar);
+    const hl = $("hl");
+    if (si >= 0) {
+      const s = systems[si];
+      hl.style.display = "block"; hl.style.top = s.top - 4 + "px"; hl.style.height = s.bottom - s.top + 8 + "px";
+      if (si !== curSys) {
+        curSys = si;
+        if (playing || force) {
+          const wrapTop = $("score").getBoundingClientRect().top + window.scrollY;
+          const target = wrapTop + s.top - 90;
+          const viewTop = window.scrollY, viewBottom = viewTop + window.innerHeight - 120;
+          if (playing || wrapTop + s.top < viewTop || wrapTop + s.bottom > viewBottom) window.scrollTo({ top: target, behavior: "smooth" });
+        }
+      }
+    }
+  }
+  function frame() { if (playing) draw(false); requestAnimationFrame(frame); }
+
+  if (restore()) { renderPartChips(); renderMixer(); } else setMyPart("all");
+  $("speed").value = Math.round(speed * 100); $("speedVal").textContent = Math.round(speed * 100) + "%";
+  ensureAudio(); loadSounds();   // the context starts suspended; the first Play tap resumes it
+  $("volCard").addEventListener("toggle", save);
+  volSummary();
+  renderSections();
+  draw(true);
+  frame();
+  loadScore().catch((err) => { $("loading").textContent = "The score could not be shown: " + err.message; });
+})();
+</script>
+</body>
+</html>
